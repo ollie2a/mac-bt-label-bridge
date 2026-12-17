@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A macOS bridge for TSPL label printers using Bluetooth Classic RFCOMM.">
+  <title>mac-bt-label-bridge · Bluetooth label printing for macOS</title>
+  <style>
+    :root { color-scheme: light; --paper: #f8f7ef; --ink: #172a25; --muted: #496158; --line: #cad7cb; --accent: #22654c; }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
+    header { background: #e8eee4; border-bottom: 1px solid var(--line); }
+    nav, .hero, main, footer { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+    nav, footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.6rem; padding-block: 1.3rem; }
+    nav a:first-child { color: var(--ink); font: 650 .91rem ui-monospace, monospace; }
+    nav div { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+    .hero { padding-block: clamp(3rem, 8vw, 7rem); display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.06; letter-spacing: -.045em; margin: 0; }
+    h1 { font-size: clamp(2.8rem, 6vw, 5.3rem); }
+    h2 { font-size: clamp(2rem, 4vw, 3rem); }
+    h3 { margin: 0; line-height: 1.3; }
+    p { margin: .8rem 0 0; }
+    .hero p { max-width: 44ch; font-size: 1.14rem; }
+    .button { display: inline-block; margin-top: 1.4rem; background: var(--ink); color: white; padding: .65rem 1.1rem; border-radius: .35rem; font-weight: 650; }
+    .route { list-style: none; margin: 0; padding: .5rem 1.35rem; background: var(--paper); border: 1px solid var(--line); border-radius: .5rem; }
+    .route li { padding: .75rem 0; }
+    .route li + li { border-top: 1px dashed var(--line); }
+    .route small { display: block; color: var(--muted); }
+    main > section { padding-block: clamp(2.2rem, 5vw, 3.6rem); border-bottom: 1px solid var(--line); }
+    .steps { margin: 1.5rem 0 0; padding-left: 1.5rem; }
+    .steps li { padding-left: .4rem; margin-top: 1.5rem; }
+    code, pre { font-family: ui-monospace, monospace; }
+    pre { overflow-x: auto; padding: 1rem 1.2rem; background: #1d342c; color: #fafcf7; border-radius: .35rem; line-height: 1.55; }
+    .trouble { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 2rem; margin-top: 1.6rem; }
+    footer { color: var(--muted); font-size: .9rem; }
+    @media (max-width: 42rem) { .hero, .trouble { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main navigation">
+      <a href="./">mac-bt-label-bridge</a>
+      <div><a href="#quickstart">Quickstart</a><a href="#troubleshooting">Troubleshooting</a><a href="https://github.com/ollie2a/mac-bt-label-bridge">GitHub</a></div>
+    </nav>
+    <div class="hero">
+      <div>
+        <h1>Bluetooth label printing on macOS</h1>
+        <p>Send jobs from a local CUPS queue to compatible TSPL thermal printers over Bluetooth Classic.</p>
+        <a class="button" href="#quickstart">Set up a test queue</a>
+      </div>
+      <ol class="route" aria-label="Print job path">
+        <li><strong>CUPS queue</strong><small>Your vendor filter renders the label as TSPL.</small></li>
+        <li><strong>Local bridge</strong><small>The queue sends TSPL to an IPv4 loopback port.</small></li>
+        <li><strong>Thermal printer</strong><small>Native RFCOMM carries the job over Bluetooth Classic.</small></li>
+      </ol>
+    </div>
+  </header>
+  <main>
+    <section aria-labelledby="compatibility">
+      <h2 id="compatibility">Compatibility</h2>
+      <p>You need a paired Bluetooth Classic SPP printer and a local driver that generates TSPL. The Vretti 4B-2054K-compatible hardware test used a device-specific prototype. The generic bridge is a development preview pending physical validation. Keep your working queue and service in place during testing.</p>
+    </section>
+    <section aria-labelledby="quickstart">
+      <h2 id="quickstart">Quickstart</h2>
+      <ol class="steps">
+        <li><h3>Build on your Mac</h3>
+          <p>Install Xcode Command Line Tools and stable Rust, then run these commands from the repository root.</p>
+          <pre><code>cargo build --release --locked
+bridge=./target/release/mac-bt-label-bridge
+"$bridge" --list-paired</code></pre>
+        </li>
+        <li><h3>Configure a separate port</h3>
+          <p>Pair the printer in macOS settings. Copy <code>config.example.conf</code> to <code>config.local.conf</code>, enter the listed address, and choose an unused port. Leave the fallback channel on <code>auto</code>.</p>
+          <pre><code>"$bridge" --check-config config.local.conf
+"$bridge" --config config.local.conf</code></pre>
+        </li>
+        <li><h3>Print a sample label</h3>
+          <p>Create a second AppSocket queue with your TSPL-generating vendor driver and <code>socket://127.0.0.1:19101</code>, substituting your port. Select that queue explicitly and print a non-sensitive sample.</p>
+        </li>
+        <li><h3>Start the bridge at login</h3>
+          <p>After a successful test, stop the foreground bridge. Run the installer from your macOS login session. Consult the README for removal and log locations.</p>
+          <pre><code>bash install.sh "$bridge" config.local.conf</code></pre>
+        </li>
+      </ol>
+      <p><a href="https://github.com/ollie2a/mac-bt-label-bridge#readme">Read the full setup guide</a></p>
+    </section>
+    <section aria-labelledby="troubleshooting">
+      <h2 id="troubleshooting">Troubleshooting</h2>
+      <div class="trouble">
+        <article><h3>The printer is missing</h3><p>Check macOS pairing, Bluetooth permission, power and range. Use <code>--probe ADDRESS</code> to query SPP.</p></article>
+        <article><h3>The label is blank</h3><p>Check the vendor filter and media size. For cropped PDFs, try Scale to Fit.</p></article>
+        <article><h3>CUPS finished without a label</h3><p>Check bridge diagnostics and inspect the printer before resubmitting. CUPS sees local socket delivery. An interrupted transfer can leave a partial label.</p></article>
+        <article><h3>The port is busy</h3><p>Keep the working service running. Choose another loopback port in the new configuration and use it in the test queue URI.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer><span>mac-bt-label-bridge</span><a href="https://github.com/ollie2a/mac-bt-label-bridge/blob/main/LICENSE">MIT License</a></footer>
+</body>
+</html>

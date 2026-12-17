@@ -1,0 +1,65 @@
+name: macOS builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Select stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check source and scripts
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          bash -n install.sh
+          bash -n uninstall.sh
+      - name: Test and build
+        run: |
+          cargo +stable test --locked
+          cargo +stable build --locked --release
+      - name: Package and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary=target/release/mac-bt-label-bridge
+          test "$(lipo -archs "$binary")" = '${{ matrix.arch }}'
+          version=$("$binary" --version)
+          name="mac-bt-label-bridge-${version##* }-macos-${{ matrix.arch }}"
+          stage=$(mktemp -d)
+          unpack=$(mktemp -d)
+          trap 'rm -rf "$stage" "$unpack"' EXIT
+          mkdir -p "$stage/$name" dist
+          cp "$binary" LICENSE README.md config.example.conf install.sh uninstall.sh "$stage/$name/"
+          COPYFILE_DISABLE=1 tar -C "$stage" -czf "dist/$name.tar.gz" "$name"
+          (
+            cd dist
+            shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+            shasum -a 256 -c "$name.tar.gz.sha256"
+          )
+          tar -C "$unpack" -xzf "dist/$name.tar.gz"
+          test "$("$unpack/$name/mac-bt-label-bridge" --version)" = "$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-bt-label-bridge-macos-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error

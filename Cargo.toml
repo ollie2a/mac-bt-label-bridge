@@ -1,0 +1,12 @@
+[package]
+name = "mac-bt-label-bridge"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Local CUPS-to-Bluetooth Classic transport for compatible TSPL label printers on macOS"
+repository = "https://github.com/ollie2a/mac-bt-label-bridge"
+build = "build.rs"
+
+[profile.release]
+lto = true
+strip = true
